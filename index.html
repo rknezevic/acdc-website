@@ -30,7 +30,7 @@
     <link rel="preload" as="image" type="image/webp" href="/img/hero.webp"
         imagesrcset="/img/hero-800.webp 800w, /img/hero.webp 1920w" imagesizes="100vw" fetchpriority="high">
 
-    <link rel="stylesheet" href="/styles.css?v=2">
+    <link rel="stylesheet" href="/styles.css?v=3">
 
     <script type="application/ld+json">
 {
@@ -328,19 +328,33 @@
         }, { rootMargin: '-40% 0px -55% 0px' });
         document.querySelectorAll('main section').forEach(section => sectionObserver.observe(section));
 
-        // animacija kartica pri prvom pojavljivanju
+        // animacija kartica pri prvom pojavljivanju — samo za kartice koje su pri
+        // otvaranju ispod vidljivog dijela; ono što je već na ekranu ne skrivamo
+        const revealPending = new WeakSet();
         const revealObserver = new IntersectionObserver(entries => {
             entries.forEach(entry => {
+                const el = entry.target;
+                if (!revealPending.has(el)) {
+                    // prva obavijest = stanje pri otvaranju stranice
+                    if (entry.isIntersecting) {
+                        revealObserver.unobserve(el);
+                    } else {
+                        revealPending.add(el);
+                        el.classList.add('reveal');
+                    }
+                    return;
+                }
                 if (entry.isIntersecting) {
-                    entry.target.classList.add('visible');
-                    revealObserver.unobserve(entry.target);
+                    el.classList.add('visible');
+                    revealObserver.unobserve(el);
                 }
             });
         }, { threshold: 0.2 });
-        document.querySelectorAll('.service-card, .gallery-item').forEach(el => {
-            el.classList.add('reveal');
-            revealObserver.observe(el);
-        });
+        // kreće tek nakon učitavanja, kad je preglednik već skočio na #sekciju ili vratio
+        // prethodni položaj skrola, pa zna što je stvarno na ekranu
+        const startReveal = () => document.querySelectorAll('.service-card, .gallery-item').forEach(el => revealObserver.observe(el));
+        if (document.readyState === 'complete') startReveal();
+        else window.addEventListener('load', () => requestAnimationFrame(startReveal), { once: true });
 
         const form = document.querySelector('.contact-form');
         const statusMessage = document.getElementById('form-status');
